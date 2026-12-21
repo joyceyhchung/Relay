@@ -75,3 +75,14 @@ test('routing log is bounded at eight records', () => {
   assert.equal(state.deliveries[0].id, '9');
   assert.equal(state.feed.length, 10);
 });
+
+test('real inbox reconciliation uses original routing and preserves prior read state', () => {
+  const live = { ...event('live-1'), createdAt: 99 };
+  const state = notificationReducer(initialState(), { type: 'preference', topic: 'Messages', channel: 'In-app', enabled: false });
+  const received = notificationReducer(state, { type: 'receiveLive', events: [live, live] });
+  assert.equal(received.feed.length, 1);
+  assert.equal(received.deliveries.length, 0);
+  const read = notificationReducer(received, { type: 'read', id: live.id });
+  assert.strictEqual(notificationReducer(read, { type: 'receiveLive', events: [live] }), read);
+  assert.equal(read.feed[0].read, true);
+});

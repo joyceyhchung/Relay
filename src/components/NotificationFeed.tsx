@@ -11,7 +11,7 @@ const NotificationRow = memo(function NotificationRow({ item, onRead }: RowProps
     <li className={'notification ' + (!item.read ? 'unread' : '')}>
       <span className={'glyph ' + (item.priority === 'high' ? 'alert' : '')} aria-hidden="true">{glyphs[item.topic]}</span>
       <div className="notification-content">
-        <div className="meta">{item.topic} · <time dateTime={new Date(item.createdAt).toISOString()}>{new Date(item.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time></div>
+        <div className="meta">{item.id.startsWith('live-') ? 'Live · ' : ''}{item.topic} · <time dateTime={new Date(item.createdAt).toISOString()}>{new Date(item.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time></div>
         <h3>{item.title}{!item.read && <span className="dot" aria-label="Unread" />}</h3>
         <p>{item.body}</p>
       </div>

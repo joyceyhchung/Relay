@@ -18,6 +18,7 @@ export type State = {
 };
 export type Action =
   | { type: 'receive'; event: NotificationEvent }
+  | { type: 'receiveLive'; events: NotificationEvent[] }
   | { type: 'read'; id: string }
   | { type: 'readAll' }
   | { type: 'dismissBanner'; id: string }
@@ -60,6 +61,19 @@ export function notificationReducer(state: State, action: Action): State {
         ? [{ ...action.event, read: false, dismissed: false }, ...state.feed]
         : state.feed;
       return { ...state, seen, feed, deliveries: [delivery, ...state.deliveries].slice(0, 8) };
+    }
+    case 'receiveLive': {
+      // The server already applied subscriptions at send time. Do not reroute
+      // historical events using today's preferences or create fake delivery logs.
+      const seen = new Set(state.seen);
+      const additions: Notification[] = [];
+      for (const event of action.events) {
+        if (seen.has(event.id)) continue;
+        seen.add(event.id);
+        additions.push({ ...event, read: false, dismissed: false });
+      }
+      if (!additions.length) return state;
+      return { ...state, seen, feed: [...additions, ...state.feed].sort((a, b) => b.createdAt - a.createdAt) };
     }
     case 'read': {
       if (!state.feed.some(item => item.id === action.id && !item.read)) return state;

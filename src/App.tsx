@@ -5,19 +5,35 @@ import type { Topic, Channel, NotificationEvent } from './domain/notifications.t
 import { NotificationFeed } from './components/NotificationFeed';
 import { PreferencesPanel } from './components/PreferencesPanel';
 import { DeliveryLab } from './components/DeliveryLab';
+import { LivePanel, ToastStack } from './components/LivePanel';
+import { loadLiveHistory, saveLiveHistory } from './domain/live.ts';
+import { useLiveNotifications } from './firebase/useLiveNotifications';
+
+function createInitialState() {
+  const state = createDemoState();
+  const history = loadLiveHistory();
+  // Hydrate cached live messages (including read state) ahead of network sync.
+  return { ...state, feed: [...history, ...state.feed].sort((a, b) => b.createdAt - a.createdAt),
+    seen: new Set([...state.seen, ...history.map(item => item.id)]) };
+}
 
 const UnreadCount = memo(function UnreadCount({ count }: { count: number }) {
   return <span className="unread-count">{count} unread</span>;
 });
 
 export default function App() {
-  const [state, dispatch] = useReducer(notificationReducer, undefined, createDemoState);
+  const [state, dispatch] = useReducer(notificationReducer, undefined, createInitialState);
   const [filter, setFilter] = useState<'All' | 'Unread'>('All');
   const [topic, setTopic] = useState<Topic | 'All topics'>('All topics');
   const [status, setStatus] = useState('');
   const [storageOk, setStorageOk] = useState(true);
   // Last emitted ID is preserved so replay simulates actual at-least-once delivery.
   const [lastEvent, setLastEvent] = useState<NotificationEvent | null>(null);
+  const live = useLiveNotifications(state.preferences, dispatch, state.seen);
+
+  // The cache is not needed for correctness of FCM delivery: server history
+  // recovers missed events even when the browser was closed.
+  useEffect(() => { saveLiveHistory(state.feed); }, [state.feed]);
 
   // Effects are reserved for external side effects. Derived views are calculated
   // from feed state, never synchronized into an extra copy with useEffect.
@@ -77,10 +93,12 @@ export default function App() {
         </section>
         <aside className="sidebar">
           <PreferencesPanel preferences={state.preferences} onChange={changePreference} />
+          <LivePanel {...live} />
           <DeliveryLab onEmit={emit} onReplay={replay} canReplay={!!lastEvent} deliveries={state.deliveries} />
         </aside>
       </div>
       <p className="status" role="status" aria-live="polite">{status}</p>
     </main>
+    <ToastStack toasts={live.toasts} dismiss={live.dismiss} />
   </>;
 }
